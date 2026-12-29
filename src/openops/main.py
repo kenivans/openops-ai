@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field
 
 from openops.core import classify_task, evaluate_responses
 from openops.providers import ProviderResult, ask_anthropic, ask_openai
+from openops.security import APIKeyAuthMiddleware
 
 load_dotenv()
 
@@ -17,6 +18,8 @@ app = FastAPI(
     description="Multi-model AI orchestration API",
     version="0.1.0",
 )
+
+app.add_middleware(APIKeyAuthMiddleware)
 
 
 class ChatRequest(BaseModel):
