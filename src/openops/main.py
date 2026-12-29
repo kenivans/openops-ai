@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from openops.core import classify_task, evaluate_responses
-from openops.providers import ProviderError, ProviderResult, ask_anthropic, ask_openai
+from openops.providers import ProviderError, ProviderResult, ask_groq
 from openops.security import APIKeyAuthMiddleware
 
 load_dotenv()
@@ -156,15 +156,12 @@ async def route(request: ChatRequest):
 async def chat(request: ChatRequest, _capacity: bool = Depends(require_chat_capacity)):
     route_result = classify_task(request.prompt)
 
-    provider_names = (
-        ["openai", "anthropic"]
-        if request.compare
-        else route_result.providers
-    )
+    # Groq is the only active provider. The compare flag cannot trigger
+    # paid OpenAI or Anthropic calls.
+    provider_names = ["groq"]
 
     provider_functions = {
-        "openai": ask_openai,
-        "anthropic": ask_anthropic,
+        "groq": ask_groq,
     }
 
     started = time.perf_counter()

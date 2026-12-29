@@ -28,7 +28,7 @@ def classify_task(prompt: str) -> Route:
     return Route(
         task_type=task_type,
         complexity="complex" if complex_task else "simple",
-        providers=["openai", "anthropic"] if complex_task else ["openai"]
+        providers=["groq"]
     )
 
 

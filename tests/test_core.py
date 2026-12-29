@@ -21,7 +21,7 @@ def test_route_endpoint_recommends_one_provider_for_simple_task():
         json={"prompt": "Hello, explain AI."}
     )
     assert response.status_code == 200
-    assert response.json()["suggested_providers"] == ["openai"]
+    assert response.json()["suggested_providers"] == ["groq"]
 
 
 def test_route_endpoint_recommends_two_providers_for_complex_task():
@@ -30,81 +30,56 @@ def test_route_endpoint_recommends_two_providers_for_complex_task():
         json={"prompt": "Analyze and compare two AI architectures."}
     )
     assert response.status_code == 200
-    assert response.json()["suggested_providers"] == [
-        "openai", "anthropic"
-    ]
+    assert response.json()["suggested_providers"] == ["groq"]
 
 
 def test_simple_chat_uses_classifier_routing(monkeypatch):
-    async def fake_openai(prompt):
-        return "OpenAI test response."
+    async def fake_groq(prompt):
+        return "Groq test response."
 
-    async def fake_anthropic(prompt):
-        raise AssertionError("Anthropic should not be called for this task.")
-
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
-    monkeypatch.setattr(main, "ask_anthropic", fake_anthropic)
+    monkeypatch.setattr(main, "ask_groq", fake_groq)
 
     response = client.post(
         "/v1/chat",
-        json={"prompt": "Hello, explain AI."}
+        json={"prompt": "Hello, how are you?"},
     )
 
     assert response.status_code == 200
-    data = response.json()
-    assert data["route"]["executed_providers"] == ["openai"]
-    assert data["selected_response"]["provider"] == "openai"
-
+    assert response.json()["route"]["executed_providers"] == ["groq"]
 
 def test_complex_chat_uses_both_recommended_providers(monkeypatch):
-    async def fake_openai(prompt):
-        return "OpenAI test response."
+    async def fake_groq(prompt):
+        return "Groq analysis response."
 
-    async def fake_anthropic(prompt):
-        return "Anthropic test response."
-
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
-    monkeypatch.setattr(main, "ask_anthropic", fake_anthropic)
+    monkeypatch.setattr(main, "ask_groq", fake_groq)
 
     response = client.post(
         "/v1/chat",
-        json={"prompt": "Analyze and compare two AI architectures."}
+        json={"prompt": "Analyze and compare these software architectures."},
     )
 
     assert response.status_code == 200
-    data = response.json()
-    assert data["route"]["executed_providers"] == [
-        "openai", "anthropic"
-    ]
-    assert len(data["all_responses"]) == 2
+    assert response.json()["route"]["executed_providers"] == ["groq"]
 
+def test_compare_flag_uses_only_groq(monkeypatch):
+    async def fake_groq(prompt):
+        return "Groq comparison response."
 
-def test_compare_flag_uses_both_providers_for_simple_task(monkeypatch):
-    async def fake_openai(prompt):
-        return "OpenAI test response."
-
-    async def fake_anthropic(prompt):
-        return "Anthropic test response."
-
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
-    monkeypatch.setattr(main, "ask_anthropic", fake_anthropic)
+    monkeypatch.setattr(main, "ask_groq", fake_groq)
 
     response = client.post(
         "/v1/chat",
-        json={"prompt": "Explain AI.", "compare": True}
+        json={"prompt": "Explain AI.", "compare": True},
     )
 
     assert response.status_code == 200
-    assert response.json()["route"]["executed_providers"] == [
-        "openai", "anthropic"
-    ]
-
+    assert response.json()["route"]["executed_providers"] == ["groq"]
 
 def test_provider_failure_does_not_expose_exception_details(monkeypatch):
     async def fake_openai(prompt):
         raise RuntimeError("sensitive internal diagnostic")
 
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
+    monkeypatch.setattr(main, "ask_groq", fake_openai)
 
     response = client.post(
         "/v1/chat",
@@ -136,15 +111,15 @@ def test_evaluation_selects_first_nonempty_response():
     assert "factual verification" in result["warning"]
 
 
-def test_partial_provider_failure_preserves_successful_response(monkeypatch):
-    async def fake_openai(prompt):
-        return "OpenAI successful response."
+def test_compare_flag_never_calls_paid_providers(monkeypatch):
+    async def fake_groq(prompt):
+        return "Groq successful response."
 
-    async def fake_anthropic(prompt):
-        raise RuntimeError("Anthropic unavailable")
+    async def forbidden_paid_provider(prompt):
+        raise AssertionError("Paid provider must not be called.")
 
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
-    monkeypatch.setattr(main, "ask_anthropic", fake_anthropic)
+    monkeypatch.setattr(main, "ask_groq", fake_groq)
+    monkeypatch.setattr(main, "ask_anthropic", forbidden_paid_provider, raising=False)
 
     response = client.post(
         "/v1/chat",
@@ -153,16 +128,15 @@ def test_partial_provider_failure_preserves_successful_response(monkeypatch):
 
     assert response.status_code == 200
     data = response.json()
-    assert data["selected_response"]["provider"] == "openai"
-    assert len(data["all_responses"]) == 1
-    assert data["errors"][0]["provider"] == "anthropic"
-
+    assert data["selected_response"]["provider"] == "groq"
+    assert data["route"]["executed_providers"] == ["groq"]
+    assert data["errors"] == []
 
 def test_empty_provider_response_returns_503(monkeypatch):
     async def fake_openai(prompt):
         return "   "
 
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
+    monkeypatch.setattr(main, "ask_groq", fake_openai)
 
     response = client.post(
         "/v1/chat",
@@ -178,7 +152,7 @@ def test_empty_provider_response_returns_503(monkeypatch):
 def test_non_string_provider_text_fails_safely(monkeypatch):
     async def fake_openai(prompt):
         return main.ProviderResult(
-            provider="openai",
+            provider="groq",
             model="test-model",
             text=123,
             input_tokens=10,
@@ -186,7 +160,7 @@ def test_non_string_provider_text_fails_safely(monkeypatch):
             latency_ms=20.0,
         )
 
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
+    monkeypatch.setattr(main, "ask_groq", fake_openai)
 
     response = client.post(
         "/v1/chat",
@@ -220,7 +194,7 @@ def test_chat_capacity_releases_slot_after_success(monkeypatch):
     async def fake_openai(prompt):
         return "Successful test response."
 
-    monkeypatch.setattr(main, "ask_openai", fake_openai)
+    monkeypatch.setattr(main, "ask_groq", fake_openai)
 
     response = client.post(
         "/v1/chat",
@@ -243,7 +217,7 @@ def test_chat_capacity_releases_slot_after_provider_failure(monkeypatch):
     async def failing_openai(prompt):
         raise RuntimeError("Test provider failure")
 
-    monkeypatch.setattr(main, "ask_openai", failing_openai)
+    monkeypatch.setattr(main, "ask_groq", failing_openai)
 
     response = client.post(
         "/v1/chat",
@@ -266,7 +240,7 @@ def test_chat_rejects_request_when_capacity_is_full(monkeypatch):
     async def unexpected_openai_call(prompt):
         raise AssertionError("Provider must not be called.")
 
-    monkeypatch.setattr(main, "ask_openai", unexpected_openai_call)
+    monkeypatch.setattr(main, "ask_groq", unexpected_openai_call)
 
     acquired = main._request_slots.acquire(blocking=False)
     assert acquired
@@ -339,8 +313,8 @@ async def test_provider_capacity_releases_slots_after_cancellation(monkeypatch):
 
     task = asyncio.create_task(
         main._run_provider_calls(
-            ["openai"],
-            {"openai": waiting_provider},
+            ["groq"],
+            {"groq": waiting_provider},
             "Test prompt"
         )
     )

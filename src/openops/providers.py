@@ -184,3 +184,37 @@ async def ask_anthropic(prompt: str) -> ProviderResult:
         output_tokens=_token_count(usage.get("output_tokens")),
         latency_ms=latency,
     )
+
+
+async def ask_groq(prompt: str) -> ProviderResult:
+    key = os.getenv("GROQ_API_KEY")
+    model = os.getenv("GROQ_MODEL")
+
+    if not key or not model:
+        raise ProviderError("Groq API key or model is not configured.")
+
+    data, latency = await _post_json(
+        "https://api.groq.com/openai/v1/chat/completions",
+        {"Authorization": f"Bearer {key}"},
+        {
+            "model": model,
+            "messages": [{"role": "user", "content": prompt}],
+        },
+    )
+
+    try:
+        text = data["choices"][0]["message"]["content"]
+        usage = data.get("usage") or {}
+        if not isinstance(text, str) or not text.strip():
+            raise ValueError("Empty response")
+    except (KeyError, IndexError, TypeError, ValueError):
+        raise ProviderError("Groq returned an unexpected response.") from None
+
+    return ProviderResult(
+        provider="groq",
+        model=data.get("model") or model,
+        text=text,
+        input_tokens=_token_count(usage.get("prompt_tokens")),
+        output_tokens=_token_count(usage.get("completion_tokens")),
+        latency_ms=latency,
+    )

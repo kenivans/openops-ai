@@ -142,3 +142,43 @@ async def test_authentication_error_is_not_retried(monkeypatch):
         )
 
     assert attempts["count"] == 1
+
+
+@pytest.mark.asyncio
+async def test_groq_result_includes_model_and_token_usage(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-groq-key")
+    monkeypatch.setenv("GROQ_MODEL", "test-groq-model")
+
+    async def fake_post_json(url, headers, payload):
+        assert url == "https://api.groq.com/openai/v1/chat/completions"
+        assert headers["Authorization"] == "Bearer test-groq-key"
+        assert payload["model"] == "test-groq-model"
+        return {
+            "model": "returned-groq-model",
+            "choices": [
+                {"message": {"content": "Hello from Groq."}}
+            ],
+            "usage": {
+                "prompt_tokens": 14,
+                "completion_tokens": 9,
+            },
+        }, 31.5
+
+    monkeypatch.setattr(providers, "_post_json", fake_post_json)
+    result = await providers.ask_groq("Hello")
+
+    assert result.provider == "groq"
+    assert result.model == "returned-groq-model"
+    assert result.text == "Hello from Groq."
+    assert result.input_tokens == 14
+    assert result.output_tokens == 9
+    assert result.latency_ms == 31.5
+
+
+@pytest.mark.asyncio
+async def test_missing_groq_credentials_fail_safely(monkeypatch):
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+
+    with pytest.raises(ProviderError, match="not configured"):
+        await providers.ask_groq("Hello")
