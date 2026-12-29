@@ -1,0 +1,19 @@
+﻿services:
+  - type: web
+    name: openops-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install .
+    startCommand: uvicorn openops.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: OPENOPS_ENV
+        value: production
+      - key: OPENOPS_REQUIRE_API_KEY
+        value: "true"
+      - key: OPENOPS_API_KEYS
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
