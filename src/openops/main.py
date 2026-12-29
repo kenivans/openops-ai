@@ -21,9 +21,9 @@ app = FastAPI(
     title="OpenOps AI",
     description="Multi-model AI orchestration API",
     version="0.1.0",
-    docs_url=None if _production else "/docs",
-    redoc_url=None if _production else "/redoc",
-    openapi_url=None if _production else "/openapi.json",
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/openapi.json",
 )
 
 _allowed_hosts = [
