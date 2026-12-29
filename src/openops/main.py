@@ -5,7 +5,9 @@ import time
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from openops.core import classify_task, evaluate_responses
 from openops.providers import ProviderResult, ask_anthropic, ask_openai
@@ -13,11 +15,41 @@ from openops.security import APIKeyAuthMiddleware
 
 load_dotenv()
 
+_production = os.getenv("OPENOPS_ENV", "").lower() == "production"
+
 app = FastAPI(
     title="OpenOps AI",
     description="Multi-model AI orchestration API",
     version="0.1.0",
+    docs_url=None if _production else "/docs",
+    redoc_url=None if _production else "/redoc",
+    openapi_url=None if _production else "/openapi.json",
 )
+
+_allowed_hosts = [
+    item.strip()
+    for item in os.getenv("OPENOPS_ALLOWED_HOSTS", "").split(",")
+    if item.strip()
+]
+if _allowed_hosts:
+    app.add_middleware(
+        TrustedHostMiddleware,
+        allowed_hosts=_allowed_hosts,
+    )
+
+_cors_origins = [
+    item.strip()
+    for item in os.getenv("OPENOPS_CORS_ORIGINS", "").split(",")
+    if item.strip()
+]
+if _cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=_cors_origins,
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+    )
 
 app.add_middleware(APIKeyAuthMiddleware)
 

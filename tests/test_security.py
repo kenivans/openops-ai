@@ -1,5 +1,6 @@
 import pytest
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.testclient import TestClient
 
 from openops.main import app
@@ -14,6 +15,10 @@ def client():
     @app.get("/health")
     async def health():
         return {"status": "ok"}
+
+    @app.options("/v1/chat")
+    async def chat_options():
+        return {"options": "ok"}
 
     @app.post("/v1/chat")
     async def chat():
@@ -105,3 +110,52 @@ def test_real_app_chat_rejects_missing_key(monkeypatch):
             json={"prompt": "Explain artificial intelligence."},
         )
     assert response.status_code == 401
+
+
+def test_options_preflight_bypasses_api_key_auth(client, monkeypatch):
+    monkeypatch.setenv("OPENOPS_API_KEYS", "preflight-secret")
+    response = client.options("/v1/chat")
+    assert response.status_code == 200
+
+
+def test_rate_limit_rejects_excess_requests(client, monkeypatch):
+    monkeypatch.setenv("OPENOPS_API_KEYS", "rate-limit-test-secret")
+    monkeypatch.setenv("OPENOPS_RATE_LIMIT_REQUESTS", "2")
+    monkeypatch.setenv("OPENOPS_RATE_LIMIT_WINDOW_SECONDS", "60")
+
+    headers = {"X-API-Key": "rate-limit-test-secret"}
+    assert client.post("/v1/chat", headers=headers).status_code == 200
+    assert client.post("/v1/chat", headers=headers).status_code == 200
+
+    response = client.post("/v1/chat", headers=headers)
+    assert response.status_code == 429
+    assert "Retry-After" in response.headers
+
+def test_cors_preflight_allows_configured_origin():
+    app = FastAPI()
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["https://example.com"],
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type", "X-API-Key"],
+    )
+
+    @app.post("/v1/chat")
+    async def chat():
+        return {"result": "ok"}
+
+    with TestClient(app) as test_client:
+        response = test_client.options(
+            "/v1/chat",
+            headers={
+                "Origin": "https://example.com",
+                "Access-Control-Request-Method": "POST",
+                "Access-Control-Request-Headers": "x-api-key",
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == "https://example.com"
+    assert "POST" in response.headers.get("access-control-allow-methods", "")
+    assert "x-api-key" in response.headers.get("access-control-allow-headers", "").lower()
