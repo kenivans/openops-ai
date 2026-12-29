@@ -71,9 +71,10 @@ async def _post_json(url: str, headers: dict, payload: dict) -> tuple[dict, floa
                     )
                     return data, elapsed
 
-                except httpx.HTTPStatusError:
+                except httpx.HTTPStatusError as exc:
+                    status = exc.response.status_code
                     raise ProviderError(
-                        "Provider rejected the request or returned an HTTP error."
+                        f"Provider HTTP error (status {status})."
                     ) from None
 
                 except (httpx.TimeoutException, httpx.TransportError):

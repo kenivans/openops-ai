@@ -136,7 +136,7 @@ async def test_authentication_error_is_not_retried(monkeypatch):
 
     monkeypatch.setattr(providers.httpx, "AsyncClient", mock_client)
 
-    with pytest.raises(ProviderError):
+    with pytest.raises(ProviderError, match="status 401"):
         await providers._post_json(
             "https://test.invalid", {}, {}
         )

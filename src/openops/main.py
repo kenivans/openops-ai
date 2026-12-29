@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from openops.core import classify_task, evaluate_responses
-from openops.providers import ProviderResult, ask_anthropic, ask_openai
+from openops.providers import ProviderError, ProviderResult, ask_anthropic, ask_openai
 from openops.security import APIKeyAuthMiddleware
 
 load_dotenv()
@@ -180,9 +180,14 @@ async def chat(request: ChatRequest, _capacity: bool = Depends(require_chat_capa
 
     for name, result in zip(provider_names, results):
         if isinstance(result, Exception):
+            safe_error = (
+                str(result)
+                if isinstance(result, ProviderError)
+                else "Provider request failed."
+            )
             errors.append({
                 "provider": name,
-                "error": "Provider request failed.",
+                "error": safe_error,
             })
             continue
 
