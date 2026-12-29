@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import time
 from dataclasses import dataclass
 
@@ -73,9 +74,34 @@ async def _post_json(url: str, headers: dict, payload: dict) -> tuple[dict, floa
 
                 except httpx.HTTPStatusError as exc:
                     status = exc.response.status_code
-                    raise ProviderError(
-                        f"Provider HTTP error (status {status})."
-                    ) from None
+                    message = f"Provider HTTP error (status {status})."
+
+                    try:
+                        body = exc.response.json()
+                        error = body.get("error") if isinstance(body, dict) else None
+                        detail = (
+                            error.get("message") if isinstance(error, dict)
+                            else error if isinstance(error, str)
+                            else None
+                        )
+
+                        if isinstance(detail, str) and detail.strip():
+                            detail = re.sub(
+                                r"(?i)bearer\s+\S+",
+                                "Bearer [REDACTED]",
+                                detail,
+                            )
+                            detail = re.sub(
+                                r"(?i)(api[_-]?key\s*[:=]\s*)\S+",
+                                r"\1[REDACTED]",
+                                detail,
+                            )
+                            detail = " ".join(detail.split())[:300]
+                            message += f" Details: {detail}"
+                    except (ValueError, TypeError):
+                        pass
+
+                    raise ProviderError(message) from None
 
                 except (httpx.TimeoutException, httpx.TransportError):
                     if attempt >= retries:
