@@ -54,7 +54,9 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
                 )
         else:
             valid = any(
-                secrets.compare_digest(supplied, expected)
+                secrets.compare_digest(
+                    supplied.encode("utf-8"), expected.encode("utf-8")
+                )
                 for expected in keys
             ) if supplied else False
 
@@ -86,7 +88,7 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
 
         with self._lock:
             if len(self._buckets) > 4096:
-                self._buckets = {
+                type(self)._buckets = {
                     key: value
                     for key, value in self._buckets.items()
                     if value[0] == window_start

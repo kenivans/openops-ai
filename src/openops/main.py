@@ -137,6 +137,16 @@ async def _run_provider_calls(provider_names, provider_functions, prompt):
         _provider_capacity.release(required_slots)
 
 
+@app.get("/", include_in_schema=False)
+async def home():
+    return {
+        "service": "openops-ai",
+        "status": "running",
+        "docs": "/docs",
+        "health": "/health",
+    }
+
+
 @app.get("/health")
 async def health():
     return {"status": "healthy", "service": "openops-ai"}

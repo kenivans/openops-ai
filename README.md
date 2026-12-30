@@ -7,8 +7,8 @@ It routes prompts to configured AI providers and returns available provider resp
 ## Current capabilities
 
 - FastAPI health, routing, and chat endpoints.
-- OpenAI Chat Completions integration.
-- Anthropic Messages API integration.
+- Groq integration, the only provider that is active now.
+- OpenAI and Anthropic adapters, included but not switched on.
 - Basic prompt classification and provider selection.
 - Optional multi-provider comparison requests.
 - Asynchronous provider requests.
@@ -90,6 +90,9 @@ API documentation:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
+| `GROQ_API_KEY` | Empty | Groq API credential. Required for `/v1/chat` |
+| `GROQ_MODEL` | Empty | Groq model identifier. Required for `/v1/chat` |
+| `OPENOPS_API_KEYS` | Empty | Comma-separated keys that callers must send. Required in production |
 | `OPENAI_API_KEY` | Empty | OpenAI API credential |
 | `OPENAI_MODEL` | Empty | OpenAI model identifier |
 | `ANTHROPIC_API_KEY` | Empty | Anthropic API credential |
