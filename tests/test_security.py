@@ -171,9 +171,9 @@ def test_non_ascii_key_is_rejected_cleanly(client, monkeypatch):
     assert response.status_code == 401
 
 
-def test_home_page_reports_service():
+def test_home_page_shows_dashboard():
     with TestClient(app) as test_client:
         response = test_client.get("/")
 
     assert response.status_code == 200
-    assert response.json()["docs"] == "/docs"
+    assert "Ask OpenOps AI" in response.text
