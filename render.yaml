@@ -1,4 +1,4 @@
-﻿services:
+services:
   - type: web
     name: openops-ai
     runtime: python
@@ -12,6 +12,10 @@
       - key: OPENOPS_REQUIRE_API_KEY
         value: "true"
       - key: OPENOPS_API_KEYS
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
         sync: false
       - key: OPENAI_API_KEY
         sync: false
