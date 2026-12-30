@@ -159,3 +159,21 @@ def test_cors_preflight_allows_configured_origin():
     assert response.headers.get("access-control-allow-origin") == "https://example.com"
     assert "POST" in response.headers.get("access-control-allow-methods", "")
     assert "x-api-key" in response.headers.get("access-control-allow-headers", "").lower()
+
+
+def test_non_ascii_key_is_rejected_cleanly(client, monkeypatch):
+    monkeypatch.setenv("OPENOPS_API_KEYS", "test-secret")
+
+    response = client.post(
+        "/v1/chat", headers={"X-API-Key": "\u00e9".encode("latin-1")}
+    )
+
+    assert response.status_code == 401
+
+
+def test_home_page_reports_service():
+    with TestClient(app) as test_client:
+        response = test_client.get("/")
+
+    assert response.status_code == 200
+    assert response.json()["docs"] == "/docs"
