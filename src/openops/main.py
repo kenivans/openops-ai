@@ -2,10 +2,12 @@ import asyncio
 import os
 import threading
 import time
+from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
@@ -52,6 +54,9 @@ if _cors_origins:
     )
 
 app.add_middleware(APIKeyAuthMiddleware)
+
+
+_DASHBOARD_FILE = Path(__file__).parent / "dashboard.html"
 
 
 class ChatRequest(BaseModel):
@@ -138,13 +143,8 @@ async def _run_provider_calls(provider_names, provider_functions, prompt):
 
 
 @app.get("/", include_in_schema=False)
-async def home():
-    return {
-        "service": "openops-ai",
-        "status": "running",
-        "docs": "/docs",
-        "health": "/health",
-    }
+async def dashboard():
+    return FileResponse(_DASHBOARD_FILE, media_type="text/html")
 
 
 @app.get("/health")
